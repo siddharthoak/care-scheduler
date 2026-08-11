@@ -2,10 +2,10 @@
 {% block content %}
   <h1>Providers</h1>
   <table>
-    <thead><tr><th>Name</th><th>Specialty</th></tr></thead>
+    <thead><tr><th>Name</th></tr></thead>
     <tbody>
       {% for provider in providers %}
-        <tr><td>{{ provider.name }}</td><td>{{ provider.specialty }}</td></tr>
+        <tr><td>{{ provider.name }}</td></tr>
       {% endfor %}
     </tbody>
   </table>
