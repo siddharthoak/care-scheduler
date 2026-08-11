@@ -86,3 +86,31 @@ def test_cannot_cancel_another_patients_appointment(client, user, provider):
     resp = client.post(reverse("appointment_cancel", args=[appt.pk]))
 
     assert resp.status_code == 404
+
+
+def test_provider_list_requires_login(client):
+    resp = client.get(reverse("provider_list"))
+    assert resp.status_code == 302
+    assert resp.url.startswith(reverse("login"))
+
+
+def test_provider_list_shows_specialty(client, user):
+    Provider.objects.create(name="Dr. Specialist", specialty="Dermatology")
+    client.force_login(user)
+
+    resp = client.get(reverse("provider_list"))
+
+    assert resp.status_code == 200
+    assert b"Dr. Specialist" in resp.content
+    assert b"Dermatology" in resp.content
+
+
+def test_appointment_create_form_shows_provider_specialty(client, user, provider):
+    client.force_login(user)
+
+    resp = client.get(reverse("appointment_create"))
+
+    assert resp.status_code == 200
+    # The provider choice field should display Name (Specialty) in the dropdown.
+    assert f"{provider.name} ({provider.specialty})".encode() in resp.content
+
