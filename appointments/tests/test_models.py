@@ -39,6 +39,21 @@ def test_cancel_sets_status_cancelled():
 
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == ""
+
+
+def test_cancel_saves_cancellation_reason():
+    patient = _make_patient()
+    provider = Provider.objects.create(name="Dr. Test", specialty="General")
+    appt = Appointment.objects.create(
+        patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
+    )
+
+    appt.cancel(cancellation_reason="No longer needed")
+
+    appt.refresh_from_db()
+    assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "No longer needed"
 
 
 def test_double_booking_same_provider_and_time_is_rejected():
