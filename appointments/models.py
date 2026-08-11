@@ -14,7 +14,7 @@ class Provider(models.Model):
         ordering = ["name"]
 
     def __str__(self) -> str:
-        return f"{self.name} ({self.specialty})"
+        return self.name
 
 
 class Patient(models.Model):

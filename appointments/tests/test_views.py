@@ -86,3 +86,34 @@ def test_cannot_cancel_another_patients_appointment(client, user, provider):
     resp = client.post(reverse("appointment_cancel", args=[appt.pk]))
 
     assert resp.status_code == 404
+
+
+def test_provider_list_shows_names_but_not_specialties(client, user):
+    Provider.objects.all().delete()  # Clean any existing providers
+    Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+    Provider.objects.create(name="Dr. Jones", specialty="Pediatrics")
+
+    client.force_login(user)
+    resp = client.get(reverse("provider_list"))
+
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "Dr. Smith" in content
+    assert "Dr. Jones" in content
+    assert "Cardiology" not in content
+    assert "Pediatrics" not in content
+
+
+def test_appointment_create_form_does_not_show_provider_specialty(client, user):
+    Provider.objects.all().delete()
+    Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+
+    client.force_login(user)
+    resp = client.get(reverse("appointment_create"))
+
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "Dr. Smith" in content
+    assert "Cardiology" not in content
+
+
