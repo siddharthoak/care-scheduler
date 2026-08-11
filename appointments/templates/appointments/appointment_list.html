@@ -1,0 +1,28 @@
+{% extends "appointments/base.html" %}
+{% block content %}
+  <h1>My Appointments</h1>
+  {% if appointments %}
+    <table>
+      <thead>
+        <tr><th>Provider</th><th>When</th><th>Status</th><th>Reason</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for appointment in appointments %}
+          <tr>
+            <td>{{ appointment.provider.name }}</td>
+            <td>{{ appointment.scheduled_at }}</td>
+            <td class="status-{{ appointment.status }}">{{ appointment.get_status_display }}</td>
+            <td>{{ appointment.reason|default:"—" }}</td>
+            <td>
+              {% if appointment.status == "scheduled" %}
+                <a href="{% url 'appointment_cancel' appointment.pk %}">Cancel</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No appointments yet. <a href="{% url 'appointment_create' %}">Book one</a>.</p>
+  {% endif %}
+{% endblock %}

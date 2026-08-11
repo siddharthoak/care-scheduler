@@ -1,0 +1,12 @@
+{% extends "appointments/base.html" %}
+{% block content %}
+  <h1>Providers</h1>
+  <table>
+    <thead><tr><th>Name</th><th>Specialty</th></tr></thead>
+    <tbody>
+      {% for provider in providers %}
+        <tr><td>{{ provider.name }}</td><td>{{ provider.specialty }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

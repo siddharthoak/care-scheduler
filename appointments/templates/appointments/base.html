@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Care Scheduler</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+    nav { display: flex; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid #ddd; padding-bottom: 1rem; }
+    nav a { text-decoration: none; color: #2563eb; }
+    .messages { list-style: none; padding: 0; }
+    .messages li { background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.5rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #eee; }
+    .status-scheduled { color: #2563eb; }
+    .status-completed { color: #059669; }
+    .status-cancelled { color: #9ca3af; text-decoration: line-through; }
+    form p { margin: 0.75rem 0; }
+    button { background: #2563eb; color: white; border: none; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="{% url 'appointment_list' %}">My Appointments</a>
+    <a href="{% url 'provider_list' %}">Providers</a>
+    {% if user.is_authenticated %}
+      <a href="{% url 'appointment_create' %}">Book Appointment</a>
+      <a href="{% url 'logout' %}">Sign out ({{ user.username }})</a>
+    {% else %}
+      <a href="{% url 'login' %}">Sign in</a>
+    {% endif %}
+  </nav>
+
+  {% if messages %}
+    <ul class="messages">
+      {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+
+  {% block content %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,8 @@
+Django>=5.0,<5.1
+python-dotenv>=1.0
+gunicorn>=22.0
+whitenoise>=6.6
+
+# dev / test
+pytest>=8.2
+pytest-django>=4.8
