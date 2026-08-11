@@ -86,3 +86,36 @@ def test_cannot_cancel_another_patients_appointment(client, user, provider):
     resp = client.post(reverse("appointment_cancel", args=[appt.pk]))
 
     assert resp.status_code == 404
+
+
+def test_appointment_create_view_enforces_daily_cap(client, user, provider):
+    # Book 8 scheduled appointments on the same day for this provider
+    base_time = timezone.now().replace(hour=8, minute=0, second=0, microsecond=0) + timedelta(days=5)
+    for i in range(8):
+        patient_user = get_user_model().objects.create_user(username=f"view_pat_{i}", password="pw")
+        patient = Patient.objects.create(user=patient_user)
+        appt_time = base_time + timedelta(hours=i)
+        Appointment.objects.create(patient=patient, provider=provider, scheduled_at=appt_time)
+
+    # Attempt to book a 9th appointment on the same calendar day via the view
+    client.force_login(user)
+    ninth_time = base_time + timedelta(hours=9)
+    resp = client.post(
+        reverse("appointment_create"),
+        {
+            "provider": provider.pk,
+            "scheduled_at": ninth_time.strftime("%Y-%m-%dT%H:%M"),
+            "reason": "9th Visit",
+        },
+    )
+
+    # It should not redirect (should stay on the form page with code 200)
+    assert resp.status_code == 200
+    form = resp.context["form"]
+    assert not form.is_valid()
+    # Non-field errors should contain the validation error message
+    assert any(
+        "maximum of 8 scheduled appointments" in error
+        for error in form.non_field_errors()
+    )
+

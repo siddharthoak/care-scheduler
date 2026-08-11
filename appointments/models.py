@@ -53,7 +53,7 @@ class Appointment(models.Model):
         return f"{self.patient} with {self.provider} at {self.scheduled_at:%Y-%m-%d %H:%M}"
 
     def clean(self) -> None:
-        if self.status != self.Status.CANCELLED:
+        if self.status != self.Status.CANCELLED and self.provider and self.scheduled_at:
             conflict = (
                 Appointment.objects.filter(
                     provider=self.provider,
@@ -65,6 +65,21 @@ class Appointment(models.Model):
             )
             if conflict:
                 raise ValidationError("This provider already has an appointment at that time.")
+
+            # Option B: Daily appointment cap per provider
+            # Prevent booking more than 8 scheduled appointments on the same calendar day
+            date = self.scheduled_at.date()
+            daily_count = (
+                Appointment.objects.filter(
+                    provider=self.provider,
+                    scheduled_at__date=date,
+                    status=self.Status.SCHEDULED,
+                )
+                .exclude(pk=self.pk)
+                .count()
+            )
+            if daily_count >= 8:
+                raise ValidationError("This provider has reached the maximum of 8 scheduled appointments for this day.")
 
     def cancel(self) -> None:
         self.status = self.Status.CANCELLED
