@@ -17,6 +17,6 @@ class PatientAdmin(admin.ModelAdmin):
 
 @admin.register(Appointment)
 class AppointmentAdmin(admin.ModelAdmin):
-    list_display = ("patient", "provider", "scheduled_at", "status")
+    list_display = ("patient", "provider", "scheduled_at", "status", "cancellation_reason")
     list_filter = ("status", "provider")
     date_hierarchy = "scheduled_at"

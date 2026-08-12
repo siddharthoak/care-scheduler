@@ -13,3 +13,21 @@ class AppointmentForm(forms.ModelForm):
             "scheduled_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
             "reason": forms.Textarea(attrs={"rows": 3}),
         }
+
+
+class AppointmentCancelForm(forms.ModelForm):
+    class Meta:
+        model = Appointment
+        fields = ["cancellation_reason"]
+        widgets = {
+            "cancellation_reason": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "Provide a brief reason for cancellation",
+                }
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["cancellation_reason"].required = True
