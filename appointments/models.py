@@ -53,7 +53,7 @@ class Appointment(models.Model):
         return f"{self.patient} with {self.provider} at {self.scheduled_at:%Y-%m-%d %H:%M}"
 
     def clean(self) -> None:
-        if self.status != self.Status.CANCELLED:
+        if self.status != self.Status.CANCELLED and self.scheduled_at:
             conflict = (
                 Appointment.objects.filter(
                     provider=self.provider,
@@ -65,6 +65,19 @@ class Appointment(models.Model):
             )
             if conflict:
                 raise ValidationError("This provider already has an appointment at that time.")
+
+            from django.utils.timezone import localdate
+            appt_date = localdate(self.scheduled_at)
+            daily_appointments = (
+                Appointment.objects.filter(
+                    provider=self.provider,
+                    scheduled_at__date=appt_date,
+                    status=self.Status.SCHEDULED,
+                )
+                .exclude(pk=self.pk)
+            )
+            if daily_appointments.count() >= 8:
+                raise ValidationError("This provider already has the maximum of 8 scheduled appointments on this day.")
 
     def cancel(self) -> None:
         self.status = self.Status.CANCELLED

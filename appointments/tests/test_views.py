@@ -86,3 +86,34 @@ def test_cannot_cancel_another_patients_appointment(client, user, provider):
     resp = client.post(reverse("appointment_cancel", args=[appt.pk]))
 
     assert resp.status_code == 404
+
+
+def test_cannot_book_appointment_when_provider_fully_booked(client, user, provider):
+    client.force_login(user)
+    when = timezone.now() + timedelta(days=3)
+    
+    # Book 8 appointments for this provider on that day
+    for i in range(8):
+        other_user = get_user_model().objects.create_user(username=f"other_{i}", password="pw")
+        other_patient = Patient.objects.create(user=other_user)
+        Appointment.objects.create(
+            patient=other_patient,
+            provider=provider,
+            scheduled_at=when + timedelta(hours=i),
+        )
+        
+    # Attempt to post a 9th appointment
+    resp = client.post(
+        reverse("appointment_create"),
+        {
+            "provider": provider.pk,
+            "scheduled_at": (when + timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M"),
+            "reason": "Excess Checkup",
+        },
+    )
+    
+    # Should not redirect, instead render the form again with errors
+    assert resp.status_code == 200
+    form = resp.context["form"]
+    assert not form.is_valid()
+    assert "maximum of 8 scheduled appointments" in form.non_field_errors()[0]
