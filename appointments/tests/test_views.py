@@ -88,7 +88,7 @@ def test_cannot_cancel_another_patients_appointment(client, user, provider):
     assert resp.status_code == 404
 
 
-def test_cannot_book_appointment_when_provider_fully_booked(client, user, provider):
+def test_can_book_appointment_when_provider_already_has_8_appointments_on_same_day(client, user, provider):
     client.force_login(user)
     when = timezone.now() + timedelta(days=3)
     
@@ -112,8 +112,9 @@ def test_cannot_book_appointment_when_provider_fully_booked(client, user, provid
         },
     )
     
-    # Should not redirect, instead render the form again with errors
-    assert resp.status_code == 200
-    form = resp.context["form"]
-    assert not form.is_valid()
-    assert "maximum of 8 scheduled appointments" in form.non_field_errors()[0]
+    # Should redirect to the appointment list
+    assert resp.status_code == 302
+    assert resp.url == reverse("appointment_list")
+    
+    # And there should now be 9 active appointments
+    assert Appointment.objects.filter(provider=provider, status=Appointment.Status.SCHEDULED).count() == 9

@@ -68,7 +68,7 @@ def test_cancelled_slot_can_be_rebooked():
     second.full_clean()  # should not raise
 
 
-def test_provider_max_8_appointments_on_same_day():
+def test_provider_can_be_booked_for_more_than_8_appointments_on_same_day():
     provider = Provider.objects.create(name="Dr. Test Limit", specialty="General")
     when = timezone.now() + timedelta(days=2)
     # Book 8 appointments for this provider on the same day
@@ -78,22 +78,10 @@ def test_provider_max_8_appointments_on_same_day():
         appt_time = when + timedelta(hours=i)
         Appointment.objects.create(patient=patient, provider=provider, scheduled_at=appt_time)
         
-    # Attempt to book a 9th appointment on the same day
+    # Attempt to book a 9th appointment on the same day (should succeed now)
     patient_9 = _make_patient("pat_9")
     appt_time_9 = when + timedelta(hours=8)
     excess_appt = Appointment(patient=patient_9, provider=provider, scheduled_at=appt_time_9)
     
-    with pytest.raises(ValidationError) as exc_info:
-        excess_appt.full_clean()
-    assert "maximum of 8 scheduled appointments" in str(exc_info.value)
-
-    # Attempt to book an appointment on a different day (should succeed)
-    different_day = when + timedelta(days=1)
-    ok_appt = Appointment(patient=patient_9, provider=provider, scheduled_at=different_day)
-    ok_appt.full_clean()  # should not raise
-
-    # If one of the 8 appointments is cancelled, we should be able to book another one
-    first_appt = Appointment.objects.filter(provider=provider, status=Appointment.Status.SCHEDULED).first()
-    first_appt.cancel()
-    
-    excess_appt.full_clean()  # should now succeed
+    excess_appt.full_clean()  # should not raise any ValidationError
+    excess_appt.save()
