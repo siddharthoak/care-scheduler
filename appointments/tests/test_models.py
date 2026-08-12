@@ -35,10 +35,11 @@ def test_cancel_sets_status_cancelled():
         patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
     )
 
-    appt.cancel()
+    appt.cancel("Feeling better")
 
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "Feeling better"
 
 
 def test_double_booking_same_provider_and_time_is_rejected():
