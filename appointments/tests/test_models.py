@@ -35,10 +35,11 @@ def test_cancel_sets_status_cancelled():
         patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
     )
 
-    appt.cancel()
+    appt.cancel("Schedule conflict")
 
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "Schedule conflict"
 
 
 def test_double_booking_same_provider_and_time_is_rejected():
@@ -85,3 +86,11 @@ def test_provider_can_be_booked_for_more_than_8_appointments_on_same_day():
     
     excess_appt.full_clean()  # should not raise any ValidationError
     excess_appt.save()
+
+
+def test_appointment_admin_includes_cancellation_reason():
+    from django.contrib import admin
+    from appointments.admin import AppointmentAdmin
+
+    appointment_admin = admin.site._registry[Appointment]
+    assert "cancellation_reason" in appointment_admin.list_display
