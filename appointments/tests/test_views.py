@@ -68,11 +68,31 @@ def test_appointment_cancel_marks_status_cancelled(client, user, provider):
     )
     client.force_login(user)
 
-    resp = client.post(reverse("appointment_cancel", args=[appt.pk]))
+    resp = client.post(reverse("appointment_cancel", args=[appt.pk]), {"cancellation_reason": "Feeling better"})
 
     assert resp.status_code == 302
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "Feeling better"
+
+
+def test_appointment_cancel_requires_reason(client, user, provider):
+    patient = Patient.objects.create(user=user)
+    appt = Appointment.objects.create(
+        patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
+    )
+    client.force_login(user)
+
+    # Post with empty reason
+    resp = client.post(reverse("appointment_cancel", args=[appt.pk]), {"cancellation_reason": ""})
+
+    assert resp.status_code == 200
+    appt.refresh_from_db()
+    assert appt.status == Appointment.Status.SCHEDULED
+    assert appt.cancellation_reason == ""
+    # Check form errors in context
+    form = resp.context["form"]
+    assert "cancellation_reason" in form.errors
 
 
 def test_cannot_cancel_another_patients_appointment(client, user, provider):
@@ -86,3 +106,88 @@ def test_cannot_cancel_another_patients_appointment(client, user, provider):
     resp = client.post(reverse("appointment_cancel", args=[appt.pk]))
 
     assert resp.status_code == 404
+
+
+def test_can_book_appointment_when_provider_already_has_8_appointments_on_same_day(client, user, provider):
+    client.force_login(user)
+    when = timezone.now() + timedelta(days=3)
+    
+    # Book 8 appointments for this provider on that day
+    for i in range(8):
+        other_user = get_user_model().objects.create_user(username=f"other_{i}", password="pw")
+        other_patient = Patient.objects.create(user=other_user)
+        Appointment.objects.create(
+            patient=other_patient,
+            provider=provider,
+            scheduled_at=when + timedelta(hours=i),
+        )
+        
+    # Attempt to post a 9th appointment
+    resp = client.post(
+        reverse("appointment_create"),
+        {
+            "provider": provider.pk,
+            "scheduled_at": (when + timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M"),
+            "reason": "Excess Checkup",
+        },
+    )
+    
+    # Should redirect to the appointment list
+    assert resp.status_code == 302
+    assert resp.url == reverse("appointment_list")
+    
+    # And there should now be 9 active appointments
+    assert Appointment.objects.filter(provider=provider, status=Appointment.Status.SCHEDULED).count() == 9
+
+
+def test_provider_list_requires_login(client):
+    resp = client.get(reverse("provider_list"))
+    assert resp.status_code == 302
+    assert resp.url.startswith(reverse("login"))
+
+
+def test_provider_list_shows_all_providers(client, user):
+    client.force_login(user)
+    Provider.objects.all().delete()
+    p1 = Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+    p2 = Provider.objects.create(name="Dr. Jones", specialty="Pediatrics")
+
+    resp = client.get(reverse("provider_list"))
+
+    assert resp.status_code == 200
+    providers_in_context = list(resp.context["providers"])
+    assert p1 in providers_in_context
+    assert p2 in providers_in_context
+    assert list(resp.context["specialties"]) == ["Cardiology", "Pediatrics"]
+
+
+def test_provider_list_filters_by_specialty(client, user):
+    client.force_login(user)
+    Provider.objects.all().delete()
+    p1 = Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+    p2 = Provider.objects.create(name="Dr. Jones", specialty="Pediatrics")
+
+    # Filter for Cardiology
+    resp = client.get(reverse("provider_list"), {"specialty": "Cardiology"})
+
+    assert resp.status_code == 200
+    providers_in_context = list(resp.context["providers"])
+    assert p1 in providers_in_context
+    assert p2 not in providers_in_context
+    assert resp.context["selected_specialty"] == "Cardiology"
+
+
+def test_provider_list_empty_filter_returns_all(client, user):
+    client.force_login(user)
+    Provider.objects.all().delete()
+    p1 = Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+    p2 = Provider.objects.create(name="Dr. Jones", specialty="Pediatrics")
+
+    # Empty filter
+    resp = client.get(reverse("provider_list"), {"specialty": ""})
+
+    assert resp.status_code == 200
+    providers_in_context = list(resp.context["providers"])
+    assert p1 in providers_in_context
+    assert p2 in providers_in_context
+    assert resp.context["selected_specialty"] == ""

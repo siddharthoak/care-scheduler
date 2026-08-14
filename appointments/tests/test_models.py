@@ -35,10 +35,11 @@ def test_cancel_sets_status_cancelled():
         patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
     )
 
-    appt.cancel()
+    appt.cancel("Schedule conflict")
 
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "Schedule conflict"
 
 
 def test_double_booking_same_provider_and_time_is_rejected():
@@ -66,3 +67,30 @@ def test_cancelled_slot_can_be_rebooked():
     patient_b = _make_patient("b")
     second = Appointment(patient=patient_b, provider=provider, scheduled_at=when)
     second.full_clean()  # should not raise
+
+
+def test_provider_can_be_booked_for_more_than_8_appointments_on_same_day():
+    provider = Provider.objects.create(name="Dr. Test Limit", specialty="General")
+    when = timezone.now() + timedelta(days=2)
+    # Book 8 appointments for this provider on the same day
+    for i in range(8):
+        patient = _make_patient(f"pat_{i}")
+        # Make sure they are at different times so we don't trigger the double-booking validation
+        appt_time = when + timedelta(hours=i)
+        Appointment.objects.create(patient=patient, provider=provider, scheduled_at=appt_time)
+        
+    # Attempt to book a 9th appointment on the same day (should succeed now)
+    patient_9 = _make_patient("pat_9")
+    appt_time_9 = when + timedelta(hours=8)
+    excess_appt = Appointment(patient=patient_9, provider=provider, scheduled_at=appt_time_9)
+    
+    excess_appt.full_clean()  # should not raise any ValidationError
+    excess_appt.save()
+
+
+def test_appointment_admin_includes_cancellation_reason():
+    from django.contrib import admin
+    from appointments.admin import AppointmentAdmin
+
+    appointment_admin = admin.site._registry[Appointment]
+    assert "cancellation_reason" in appointment_admin.list_display
