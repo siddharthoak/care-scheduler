@@ -62,5 +62,19 @@ def appointment_cancel(request, pk: int):
 
 @login_required
 def provider_list(request):
+    selected_specialty = request.GET.get("specialty", "").strip()
     providers = Provider.objects.all()
-    return render(request, "appointments/provider_list.html", {"providers": providers})
+    if selected_specialty:
+        providers = providers.filter(specialty=selected_specialty)
+
+    specialties = Provider.objects.values_list("specialty", flat=True).distinct().order_by("specialty")
+
+    return render(
+        request,
+        "appointments/provider_list.html",
+        {
+            "providers": providers,
+            "specialties": specialties,
+            "selected_specialty": selected_specialty,
+        },
+    )

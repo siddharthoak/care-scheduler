@@ -138,3 +138,56 @@ def test_can_book_appointment_when_provider_already_has_8_appointments_on_same_d
     
     # And there should now be 9 active appointments
     assert Appointment.objects.filter(provider=provider, status=Appointment.Status.SCHEDULED).count() == 9
+
+
+def test_provider_list_requires_login(client):
+    resp = client.get(reverse("provider_list"))
+    assert resp.status_code == 302
+    assert resp.url.startswith(reverse("login"))
+
+
+def test_provider_list_shows_all_providers(client, user):
+    client.force_login(user)
+    Provider.objects.all().delete()
+    p1 = Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+    p2 = Provider.objects.create(name="Dr. Jones", specialty="Pediatrics")
+
+    resp = client.get(reverse("provider_list"))
+
+    assert resp.status_code == 200
+    providers_in_context = list(resp.context["providers"])
+    assert p1 in providers_in_context
+    assert p2 in providers_in_context
+    assert list(resp.context["specialties"]) == ["Cardiology", "Pediatrics"]
+
+
+def test_provider_list_filters_by_specialty(client, user):
+    client.force_login(user)
+    Provider.objects.all().delete()
+    p1 = Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+    p2 = Provider.objects.create(name="Dr. Jones", specialty="Pediatrics")
+
+    # Filter for Cardiology
+    resp = client.get(reverse("provider_list"), {"specialty": "Cardiology"})
+
+    assert resp.status_code == 200
+    providers_in_context = list(resp.context["providers"])
+    assert p1 in providers_in_context
+    assert p2 not in providers_in_context
+    assert resp.context["selected_specialty"] == "Cardiology"
+
+
+def test_provider_list_empty_filter_returns_all(client, user):
+    client.force_login(user)
+    Provider.objects.all().delete()
+    p1 = Provider.objects.create(name="Dr. Smith", specialty="Cardiology")
+    p2 = Provider.objects.create(name="Dr. Jones", specialty="Pediatrics")
+
+    # Empty filter
+    resp = client.get(reverse("provider_list"), {"specialty": ""})
+
+    assert resp.status_code == 200
+    providers_in_context = list(resp.context["providers"])
+    assert p1 in providers_in_context
+    assert p2 in providers_in_context
+    assert resp.context["selected_specialty"] == ""

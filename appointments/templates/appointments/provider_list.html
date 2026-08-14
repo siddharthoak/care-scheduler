@@ -1,6 +1,23 @@
 {% extends "appointments/base.html" %}
 {% block content %}
   <h1>Providers</h1>
+
+  <form method="get" action="{% url 'provider_list' %}" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; align-items: center;">
+    <label for="specialty-filter"><strong>Filter by Specialty:</strong></label>
+    <select name="specialty" id="specialty-filter" onchange="this.form.submit()" style="padding: 0.375rem 0.75rem; border-radius: 4px; border: 1px solid #ccc;">
+      <option value="">All Specialties</option>
+      {% for specialty in specialties %}
+        <option value="{{ specialty }}" {% if specialty == selected_specialty %}selected{% endif %}>{{ specialty }}</option>
+      {% endfor %}
+    </select>
+    <noscript>
+      <button type="submit" style="padding: 0.375rem 0.75rem;">Filter</button>
+    </noscript>
+    {% if selected_specialty %}
+      <a href="{% url 'provider_list' %}" style="color: #ef4444; text-decoration: none; font-size: 0.9rem; margin-left: 0.5rem;">Clear</a>
+    {% endif %}
+  </form>
+
   <table>
     <thead><tr><th>Name</th><th>Specialty</th></tr></thead>
     <tbody>
