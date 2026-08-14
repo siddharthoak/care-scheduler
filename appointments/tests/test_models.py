@@ -28,17 +28,18 @@ def test_appointment_str_includes_patient_and_provider():
     assert provider.name in str(appt)
 
 
-def test_cancel_sets_status_cancelled():
+def test_cancel_sets_status_cancelled_and_stores_reason():
     patient = _make_patient()
     provider = Provider.objects.create(name="Dr. Test", specialty="General")
     appt = Appointment.objects.create(
         patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
     )
 
-    appt.cancel()
+    appt.cancel(reason="Scheduling conflict")
 
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "Scheduling conflict"
 
 
 def test_double_booking_same_provider_and_time_is_rejected():

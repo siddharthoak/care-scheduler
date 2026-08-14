@@ -68,11 +68,28 @@ def test_appointment_cancel_marks_status_cancelled(client, user, provider):
     )
     client.force_login(user)
 
-    resp = client.post(reverse("appointment_cancel", args=[appt.pk]))
+    resp = client.post(reverse("appointment_cancel", args=[appt.pk]), {"cancellation_reason": "Feeling sick"})
 
     assert resp.status_code == 302
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "Feeling sick"
+
+
+def test_appointment_cancel_requires_reason(client, user, provider):
+    patient = Patient.objects.create(user=user)
+    appt = Appointment.objects.create(
+        patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
+    )
+    client.force_login(user)
+
+    # Empty cancellation reason
+    resp = client.post(reverse("appointment_cancel", args=[appt.pk]), {"cancellation_reason": ""})
+
+    assert resp.status_code == 200
+    appt.refresh_from_db()
+    assert appt.status == Appointment.Status.SCHEDULED
+    assert "This field is required." in resp.content.decode()
 
 
 def test_cannot_cancel_another_patients_appointment(client, user, provider):
