@@ -12,7 +12,14 @@
             <td>{{ appointment.provider.name }}</td>
             <td>{{ appointment.scheduled_at }}</td>
             <td class="status-{{ appointment.status }}">{{ appointment.get_status_display }}</td>
-            <td>{{ appointment.reason|default:"—" }}</td>
+            <td>
+              {% if appointment.status == "cancelled" %}
+                <strong>Reason for visit:</strong> {{ appointment.reason|default:"—" }}<br>
+                <strong>Cancellation reason:</strong> {{ appointment.cancellation_reason|default:"—" }}
+              {% else %}
+                {{ appointment.reason|default:"—" }}
+              {% endif %}
+            </td>
             <td>
               {% if appointment.status == "scheduled" %}
                 <a href="{% url 'appointment_cancel' appointment.pk %}">Cancel</a>

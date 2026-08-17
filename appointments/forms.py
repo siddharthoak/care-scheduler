@@ -13,3 +13,11 @@ class AppointmentForm(forms.ModelForm):
             "scheduled_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
             "reason": forms.Textarea(attrs={"rows": 3}),
         }
+
+
+class CancelForm(forms.Form):
+    cancellation_reason = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Please provide a reason for cancelling..."}),
+        required=True,
+        label="Reason for cancellation"
+    )
