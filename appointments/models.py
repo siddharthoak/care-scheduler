@@ -37,6 +37,7 @@ class Appointment(models.Model):
     scheduled_at = models.DateTimeField()
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.SCHEDULED)
     reason = models.TextField(blank=True)
+    cancellation_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -54,6 +55,19 @@ class Appointment(models.Model):
 
     def clean(self) -> None:
         if self.status != self.Status.CANCELLED:
+            if self.scheduled_at:
+                from datetime import timedelta
+                from django.utils import timezone
+
+                is_new = self.pk is None
+                is_rescheduling = False
+                if not is_new:
+                    original = Appointment.objects.get(pk=self.pk)
+                    is_rescheduling = original.scheduled_at != self.scheduled_at
+
+                if (is_new or is_rescheduling) and (self.scheduled_at < timezone.now() + timedelta(hours=2)):
+                    raise ValidationError("Appointments must be booked at least 2 hours in advance.")
+
             conflict = (
                 Appointment.objects.filter(
                     provider=self.provider,
@@ -66,6 +80,7 @@ class Appointment(models.Model):
             if conflict:
                 raise ValidationError("This provider already has an appointment at that time.")
 
-    def cancel(self) -> None:
+    def cancel(self, reason: str = "") -> None:
         self.status = self.Status.CANCELLED
-        self.save(update_fields=["status"])
+        self.cancellation_reason = reason
+        self.save(update_fields=["status", "cancellation_reason"])
