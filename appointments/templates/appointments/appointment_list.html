@@ -4,7 +4,7 @@
   {% if appointments %}
     <table>
       <thead>
-        <tr><th>Provider</th><th>When</th><th>Status</th><th>Reason</th><th></th></tr>
+        <tr><th>Provider</th><th>When</th><th>Status</th><th>Reason</th><th>Cancellation Reason</th><th></th></tr>
       </thead>
       <tbody>
         {% for appointment in appointments %}
@@ -13,6 +13,7 @@
             <td>{{ appointment.scheduled_at }}</td>
             <td class="status-{{ appointment.status }}">{{ appointment.get_status_display }}</td>
             <td>{{ appointment.reason|default:"—" }}</td>
+            <td>{{ appointment.cancellation_reason|default:"—" }}</td>
             <td>
               {% if appointment.status == "scheduled" %}
                 <a href="{% url 'appointment_cancel' appointment.pk %}">Cancel</a>
