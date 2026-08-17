@@ -37,6 +37,7 @@ class Appointment(models.Model):
     scheduled_at = models.DateTimeField()
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.SCHEDULED)
     reason = models.TextField(blank=True)
+    cancellation_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -66,6 +67,9 @@ class Appointment(models.Model):
             if conflict:
                 raise ValidationError("This provider already has an appointment at that time.")
 
-    def cancel(self) -> None:
+    def cancel(self, reason: str) -> None:
+        if not reason or not reason.strip():
+            raise ValueError("Cancellation reason is required.")
         self.status = self.Status.CANCELLED
-        self.save(update_fields=["status"])
+        self.cancellation_reason = reason
+        self.save(update_fields=["status", "cancellation_reason"])

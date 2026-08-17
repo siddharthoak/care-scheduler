@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 
-from appointments.forms import AppointmentForm
+from appointments.forms import AppointmentForm, CancelForm
 from appointments.models import Appointment, Patient, Provider
 
 
@@ -46,10 +46,19 @@ def appointment_cancel(request, pk: int):
     patient = _current_patient(request)
     appointment = get_object_or_404(Appointment, pk=pk, patient=patient)
     if request.method == "POST":
-        appointment.cancel()
-        messages.success(request, "Appointment cancelled.")
-        return redirect("appointment_list")
-    return render(request, "appointments/appointment_confirm_cancel.html", {"appointment": appointment})
+        form = CancelForm(request.POST)
+        if form.is_valid():
+            cancellation_reason = form.cleaned_data["cancellation_reason"]
+            appointment.cancel(reason=cancellation_reason)
+            messages.success(request, f"Appointment cancelled. Reason: {cancellation_reason}")
+            return redirect("appointment_list")
+    else:
+        form = CancelForm()
+    return render(
+        request,
+        "appointments/appointment_confirm_cancel.html",
+        {"appointment": appointment, "form": form},
+    )
 
 
 @login_required
