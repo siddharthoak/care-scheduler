@@ -35,10 +35,27 @@ def test_cancel_sets_status_cancelled():
         patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
     )
 
-    appt.cancel()
+    appt.cancel("Need to reschedule")
 
     appt.refresh_from_db()
     assert appt.status == Appointment.Status.CANCELLED
+    assert appt.cancellation_reason == "Need to reschedule"
+
+
+def test_cancel_requires_reason():
+    patient = _make_patient()
+    provider = Provider.objects.create(name="Dr. Test", specialty="General")
+    appt = Appointment.objects.create(
+        patient=patient, provider=provider, scheduled_at=timezone.now() + timedelta(days=1)
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        appt.cancel("")
+    assert "A cancellation reason is required." in str(exc_info.value)
+
+    with pytest.raises(ValidationError) as exc_info:
+        appt.cancel("   ")
+    assert "A cancellation reason is required." in str(exc_info.value)
 
 
 def test_double_booking_same_provider_and_time_is_rejected():
@@ -61,7 +78,7 @@ def test_cancelled_slot_can_be_rebooked():
 
     patient_a = _make_patient("a")
     first = Appointment.objects.create(patient=patient_a, provider=provider, scheduled_at=when)
-    first.cancel()
+    first.cancel("Patient cancelled")
 
     patient_b = _make_patient("b")
     second = Appointment(patient=patient_b, provider=provider, scheduled_at=when)
