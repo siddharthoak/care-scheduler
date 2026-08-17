@@ -55,6 +55,19 @@ class Appointment(models.Model):
 
     def clean(self) -> None:
         if self.status != self.Status.CANCELLED:
+            if self.scheduled_at:
+                from datetime import timedelta
+                from django.utils import timezone
+
+                is_new = self.pk is None
+                is_rescheduling = False
+                if not is_new:
+                    original = Appointment.objects.get(pk=self.pk)
+                    is_rescheduling = original.scheduled_at != self.scheduled_at
+
+                if (is_new or is_rescheduling) and (self.scheduled_at < timezone.now() + timedelta(hours=2)):
+                    raise ValidationError("Appointments must be booked at least 2 hours in advance.")
+
             conflict = (
                 Appointment.objects.filter(
                     provider=self.provider,
