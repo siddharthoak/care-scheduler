@@ -94,3 +94,60 @@ def test_appointment_admin_includes_cancellation_reason():
 
     appointment_admin = admin.site._registry[Appointment]
     assert "cancellation_reason" in appointment_admin.list_display
+
+
+def test_appointment_less_than_2_hours_notice_raises_validation_error():
+    patient = _make_patient()
+    provider = Provider.objects.create(name="Dr. Test", specialty="General")
+    
+    # 1 hour and 55 minutes from now
+    when = timezone.now() + timedelta(hours=1, minutes=55)
+    appt = Appointment(patient=patient, provider=provider, scheduled_at=when)
+    
+    with pytest.raises(ValidationError, match="Appointments must be booked at least 2 hours in advance"):
+        appt.full_clean()
+
+
+def test_appointment_at_least_2_hours_notice_passes_validation():
+    patient = _make_patient()
+    provider = Provider.objects.create(name="Dr. Test", specialty="General")
+    
+    # Exactly 2 hours and 5 minutes from now to avoid microsecond racing
+    when = timezone.now() + timedelta(hours=2, minutes=5)
+    appt = Appointment(patient=patient, provider=provider, scheduled_at=when)
+    appt.full_clean()  # should not raise
+
+
+def test_updating_existing_appointment_within_2_hours_does_not_raise_error():
+    patient = _make_patient()
+    provider = Provider.objects.create(name="Dr. Test", specialty="General")
+    
+    # Originally booked for 1 hour from now (direct save bypasses clean/full_clean)
+    appt_soon = Appointment.objects.create(
+        patient=patient,
+        provider=provider,
+        scheduled_at=timezone.now() + timedelta(hours=1),
+        reason="Initial reason"
+    )
+    
+    # Updating reason but scheduled_at is unchanged should NOT raise validation error
+    appt_soon.reason = "Updated reason"
+    appt_soon.full_clean()  # should not raise
+
+
+def test_rescheduling_existing_appointment_to_less_than_2_hours_raises_error():
+    patient = _make_patient()
+    provider = Provider.objects.create(name="Dr. Test", specialty="General")
+    
+    # Originally booked for 4 hours from now
+    appt = Appointment.objects.create(
+        patient=patient,
+        provider=provider,
+        scheduled_at=timezone.now() + timedelta(hours=4),
+        reason="Initial reason"
+    )
+    
+    # Attempt to reschedule to 1 hour from now should raise ValidationError
+    appt.scheduled_at = timezone.now() + timedelta(hours=1)
+    with pytest.raises(ValidationError, match="Appointments must be booked at least 2 hours in advance"):
+        appt.full_clean()

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class Provider(models.Model):
@@ -55,6 +58,19 @@ class Appointment(models.Model):
 
     def clean(self) -> None:
         if self.status != self.Status.CANCELLED and self.scheduled_at:
+            is_new_or_changed = True
+            if self.pk:
+                try:
+                    original = Appointment.objects.get(pk=self.pk)
+                    if original.scheduled_at == self.scheduled_at:
+                        is_new_or_changed = False
+                except Appointment.DoesNotExist:
+                    pass
+
+            if is_new_or_changed:
+                if self.scheduled_at < timezone.now() + timedelta(hours=2):
+                    raise ValidationError("Appointments must be booked at least 2 hours in advance.")
+
             conflict = (
                 Appointment.objects.filter(
                     provider=self.provider,

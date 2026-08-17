@@ -191,3 +191,27 @@ def test_provider_list_empty_filter_returns_all(client, user):
     assert p1 in providers_in_context
     assert p2 in providers_in_context
     assert resp.context["selected_specialty"] == ""
+
+
+def test_appointment_create_rejects_less_than_2_hours_notice(client, user, provider):
+    client.force_login(user)
+    
+    # 1 hour from now
+    when = timezone.now() + timedelta(hours=1)
+    
+    resp = client.post(
+        reverse("appointment_create"),
+        {
+            "provider": provider.pk,
+            "scheduled_at": when.strftime("%Y-%m-%dT%H:%M"),
+            "reason": "Emergency",
+        },
+    )
+    
+    # Validation should fail, so it returns 200 (render form with error) instead of redirecting (302)
+    assert resp.status_code == 200
+    assert not Appointment.objects.filter(provider=provider).exists()
+    
+    form = resp.context["form"]
+    assert "__all__" in form.errors
+    assert any("Appointments must be booked at least 2 hours in advance" in err for err in form.errors["__all__"])
